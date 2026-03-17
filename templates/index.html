@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>N-Queens Backtracking Engine</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --text-primary: #f8fafc;
+            --accent-blue: #38bdf8;
+            --accent-gold: #fbbf24;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-orange: #f97316;
+            --cell-light: #f3ebdb;
+            --cell-dark: #a0522d;
+            --board-border: #4e342e;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at top right, #1e293b, #0f172a);
+            color: var(--text-primary);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .main-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 1000px;
+            padding: 20px;
+        }
+
+        .header { text-align: center; margin-bottom: 30px; }
+        .header h1 { 
+            color: var(--accent-blue); 
+            margin: 0; 
+            font-size: 2.8rem; 
+            font-weight: 900;
+            text-shadow: 0 10px 30px rgba(56, 189, 248, 0.2);
+        }
+        .header .subtitle { color: #94a3b8; margin-top: 5px; font-size: 1rem; letter-spacing: 1px; }
+
+        .controls {
+            background: var(--card-bg);
+            backdrop-filter: blur(15px);
+            padding: 1rem 2.5rem;
+            border-radius: 100px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            margin-bottom: 40px;
+        }
+
+        .input-group { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+        input[type="number"] {
+            background: rgba(15, 23, 42, 0.9);
+            border: 2px solid #334155;
+            color: var(--accent-blue);
+            padding: 8px;
+            border-radius: 12px;
+            width: 60px;
+            font-size: 1.2rem;
+            text-align: center;
+            outline: none;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            border-radius: 50px;
+            font-weight: 800;
+            cursor: pointer;
+            border: none;
+            text-transform: uppercase;
+            transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-start { background: var(--accent-blue); color: #0f172a; }
+        .btn-info { background: rgba(255, 255, 255, 0.1); color: white; border: 1px solid rgba(255,255,255,0.2); }
+        .btn-stop { background: transparent; color: var(--accent-red); border: 2px solid var(--accent-red); }
+        .btn:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,0,0,0.3); }
+
+        /* Board Area */
+        .board-container {
+            background: var(--board-border);
+            padding: 12px;
+            border-radius: 16px;
+            box-shadow: 0 40px 80px rgba(0,0,0,0.9);
+            display: none;
+        }
+
+        #board { display: grid; border: 4px solid #3e2723; }
+
+        .cell {
+            width: clamp(45px, 7vw, 60px);
+            height: clamp(45px, 7vw, 60px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(1.8rem, 5vw, 2.4rem);
+            transition: all 0.3s ease; /* Transisi untuk warna dan transform */
+            position: relative;
+        }
+        .cell.light { background: var(--cell-light); }
+        .cell.dark { background: var(--cell-dark); }
+
+        /* --- New Transition Animations --- */
+        
+        /* State saat algoritma sedang mengecek posisi */
+        .checking-active {
+            box-shadow: inset 0 0 0 4px var(--accent-gold);
+            background: rgba(251, 191, 36, 0.2) !important;
+            z-index: 5;
+            transform: scale(1.05);
+        }
+
+        /* Animasi munculnya ratu */
+        .queen-icon {
+            animation: queenPop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes queenPop {
+            0% { transform: scale(0) rotate(-45deg); opacity: 0; }
+            100% { transform: scale(1) rotate(0); opacity: 1; }
+        }
+
+        /* Animasi saat terjadi konflik (Eliminated) */
+        .danger-zone { 
+            background-color: rgba(239, 68, 68, 0.6) !important; 
+            animation: shake 0.4s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .safe { 
+            background: var(--accent-green) !important; 
+            color: white; 
+            box-shadow: 0 0 20px var(--accent-green); 
+        }
+
+        .backtrack-cell { 
+            background: var(--accent-red) !important; 
+            opacity: 0.8;
+            transform: scale(0.9);
+        }
+
+        /* --- End of New Animations --- */
+
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(8px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: #1e293b;
+            padding: 40px;
+            border-radius: 24px;
+            max-width: 500px;
+            width: 90%;
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+            position: relative;
+        }
+        .modal-content h2 { color: var(--accent-blue); margin-top: 0; border-bottom: 1px solid #334155; padding-bottom: 10px; }
+        .modal-content h3 { color: var(--accent-gold); font-size: 1.1rem; margin-bottom: 8px; }
+        .modal-content p, .modal-content ul { color: #cbd5e1; font-size: 0.95rem; line-height: 1.6; }
+        .modal-content ul { padding-left: 20px; }
+        .close-modal {
+            position: absolute;
+            top: 20px; right: 20px;
+            background: none; border: none;
+            color: #94a3b8; font-size: 1.5rem; cursor: pointer;
+        }
+        .close-modal:hover { color: var(--accent-red); }
+
+        #status-card {
+            margin-top: 30px;
+            padding: 15px 40px;
+            background: rgba(255,255,255,0.03);
+            border-radius: 20px;
+            font-size: 1.1rem;
+            border-bottom: 4px solid var(--accent-blue);
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-wrapper">
+        <div class="header">
+            <h1>N-Queens Engine</h1>
+            <div class="subtitle">Dienis Septian Abrar (21120124130074)</div>
+        </div>
+
+        <div class="controls">
+            <div class="input-group">
+                <span>N:</span>
+                <input type="number" id="n-size" value="4" min="4" max="10">
+            </div>
+            <button class="btn btn-start" onclick="startSim()">Mulai</button>
+            <button class="btn btn-info" onclick="toggleModal(true)">Info Algoritma</button>
+            <button class="btn btn-stop" onclick="stopSim()">Reset</button>
+        </div>
+
+        <div class="board-container" id="container">
+            <div id="board"></div>
+        </div>
+
+        <div id="status-card">Sistem siap. Tekan "Mulai" untuk visualisasi.</div>
+    </div>
+
+    <div class="modal-overlay" id="infoModal">
+        <div class="modal-content">
+            <button class="close-modal" onclick="toggleModal(false)">&times;</button>
+            <h2>Detail Algoritma</h2>
+            
+            <h3>Goal / Objectives</h3>
+            <p>Menempatkan N buah bidak Ratu (Queen) pada papan catur berukuran N x N tanpa ada yang saling memakan.</p>
+            
+            <h3>Constraints (Batasan)</h3>
+            <ul>
+                <li>Satu <b>kolom</b> tidak boleh lebih dari satu bidak ratu.</li>
+                <li>Satu <b>baris</b> tidak boleh lebih dari satu bidak ratu.</li>
+                <li>Garis <b>diagonal</b> tidak boleh berisi lebih dari satu bidak ratu.</li>
+            </ul>
+
+            <h3>Prinsip Kerja</h3>
+            <p>Algoritma bekerja secara <i>incremental</i> (satu per satu) dan akan melakukan <b>Backtrack</b> (mundur ke langkah sebelumnya) jika menemukan jalur yang tidak sesuai batasan.</p>
+        </div>
+    </div>
+
+    <script>
+        let isRunning = false;
+
+        function toggleModal(show) {
+            document.getElementById('infoModal').style.display = show ? 'flex' : 'none';
+        }
+
+        async function startSim() {
+            if (isRunning) return;
+            const n = parseInt(document.getElementById('n-size').value);
+            const boardDiv = document.getElementById('board');
+            const container = document.getElementById('container');
+            const statusCard = document.getElementById('status-card');
+
+            isRunning = true;
+            container.style.display = 'block';
+            boardDiv.innerHTML = '';
+            boardDiv.style.gridTemplateColumns = `repeat(${n}, auto)`;
+            
+            // Integrasi API solver
+            const res = await fetch(`/solve/${n}`);
+            const steps = await res.json();
+
+            for (let step of steps) {
+                if (!isRunning) break;
+
+                const conflicts = getConflicts(step.row, step.col, step.board, n, step.status === 'eliminated');
+                let html = '';
+
+                step.board.forEach((row, r) => {
+                    row.forEach((cell, c) => {
+                        let isTarget = (r === step.row && c === step.col);
+                        let classes = `cell ${(r + c) % 2 === 0 ? 'light' : 'dark'}`;
+                        
+                        // Tambahkan kelas checking agar pergerakan terlihat
+                        if (isTarget) {
+                            if (step.status === 'backtrack') classes += ' backtrack-cell';
+                            else if (step.status === 'eliminated') classes += ' danger-zone';
+                            else classes += ' checking-active';
+                        }
+
+                        if (conflicts.has(`${r},${c}`)) classes += ' danger-zone';
+                        
+                        let queenContent = '';
+                        if (cell === 1) {
+                            classes += ' safe';
+                            queenContent = '<span class="queen-icon">♛</span>';
+                        } else if (isTarget && step.status !== 'backtrack') {
+                            // Tampilkan bayangan ratu saat sedang mengecek
+                            queenContent = '<span style="opacity:0.5">♛</span>';
+                        }
+
+                        html += `<div class="${classes}">${queenContent}</div>`;
+                    });
+                });
+
+                boardDiv.innerHTML = html;
+                statusCard.innerText = step.msg;
+                statusCard.style.borderBottomColor = getStatusColor(step.status);
+                
+                // Jeda dinamis agar mata manusia bisa mengikuti
+                let delay = 700;
+                if (step.status === 'eliminated') delay = 1000; // Lebih lama saat salah agar terlihat "kenapa" salahnya
+                if (step.status === 'backtrack') delay = 800;   // Jeda saat mundur
+                
+                await new Promise(r => setTimeout(r, delay));
+            }
+
+            if (isRunning) {
+                statusCard.innerText = "Goal Reached: " + n + " Ratu Berhasil Ditempatkan!";
+                statusCard.style.borderBottomColor = "var(--accent-green)";
+                isRunning = false;
+            }
+        }
+
+        function getConflicts(row, col, board, n, active) {
+            const set = new Set();
+            if (!active) return set;
+            for (let i = 0; i < n; i++) {
+                for (let j = 0; j < n; j++) {
+                    if (board[i][j] === 1) {
+                        // Cek Baris/Kolom
+                        if (i === row) for(let k=0; k<n; k++) set.add(`${row},${k}`);
+                        if (j === col) for(let k=0; k<n; k++) set.add(`${k},${col}`);
+                        // Cek Diagonal
+                        if (Math.abs(i - row) === Math.abs(j - col)) {
+                            for(let k=0; k<n; k++) {
+                                for(let l=0; l<n; l++) {
+                                    if (Math.abs(k-i) === Math.abs(l-j) && Math.abs(k-row) === Math.abs(l-col)) set.add(`${k},${l}`);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return set;
+        }
+
+        function stopSim() {
+            isRunning = false;
+            document.getElementById('container').style.display = 'none';
+            document.getElementById('status-card').innerText = "Simulasi direset.";
+            document.getElementById('status-card').style.borderBottomColor = "var(--accent-blue)";
+        }
+
+        function getStatusColor(s) {
+            if (s === 'eliminated') return 'var(--accent-orange)';
+            if (s === 'backtrack') return 'var(--accent-red)';
+            return 'var(--accent-blue)';
+        }
+    </script>
+</body>
+</html>
